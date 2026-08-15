@@ -22,7 +22,7 @@ function Wireproxy:testConnection()
         return false, "Wireproxy is STOPPED.\nStart the proxy first."
     end
 
-    local curl_cmd = "curl --max-time 3 -s -o /dev/null -w '%{http_code}' -x sock5://127.0.0.1:1055 http://10.8.0.3"
+    local curl_cmd = "curl --max-time 3 -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080"
     local handle = io.popen(curl_cmd)
     local http_code = handle:read("*a")
     handle:close()
@@ -34,14 +34,10 @@ function Wireproxy:testConnection()
     end
 end
 
-function Wireproxy:setKOReaderProxy(enabled)
-    NetworkMgr:setHTTPProxy(enabled and "socks5h://127.0.0.1:1055" or nil)
-end
-
 function Wireproxy:addToMainMenu(menu_items)
     menu_items.wireproxy = {
         text = _("Wireproxy VPN"),
-        sorting_hint = "tools",
+        sorting_hint = "network",
         sub_item_table = {
             {
                 text_func = function()
@@ -54,12 +50,8 @@ function Wireproxy:addToMainMenu(menu_items)
                 callback = function()
                     if self:isProcessRunning() then
                         os.execute("~/.config/koreader/plugins/wireguard.koplugin/stop.sh")
-                        self:setKOReaderProxy(false)
-                        UIManager:show(InfoMessage:new{ text = _("Wireproxy stopped.") })
                     else
                         os.execute("~/.config/koreader/plugins/wireguard.koplugin/start.sh")
-                        self:setKOReaderProxy(true)
-                        UIManager:show(InfoMessage:new{ text = _("Wireproxy started.") })
                     end
                 end,
             },

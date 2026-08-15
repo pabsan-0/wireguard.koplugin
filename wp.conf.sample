@@ -10,10 +10,12 @@ PersistentKeepalive = 0
 Endpoint =
 AllowedIPs =
 
-# Main proxy
-[Socks5]
-BindAddress = 127.0.0.1:1055
+# [Socks5]
+# BindAddress = 127.0.0.1:1055
+#
+# [http]
+# BindAddress = 127.0.0.1:1080
 
-# Optional
-[http]
-BindAddress = 127.0.0.1:1080
+# [TCPClientTunnel]
+# BindAddress = 127.0.0.1:8080
+# Target =
