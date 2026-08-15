@@ -14,9 +14,12 @@ Additionally, you will need to configure your companion apps one way or another 
 
 ## Usage
 
-After the plugin is installed, opening KOReader will automatically lift the `wireproxy` service and connect to your VPN. 
+The plugin adds a **Wireproxy VPN** entry to KOReader's main menu, providing two conveniences while `wireproxy` runs in the background:
 
-Some GUI is planned but, atm, it is just a WIP.
+- **Proxy Status** — tap to start/stop the proxy. The menu stays open and the line reflects the new state.
+- **Test Connection** — parses `wp.conf` and TCP-connects to every `BindAddress` (TCP tunnels, SOCKS5 and HTTP proxies), reporting each entry. The menu stays open; a popup shows the result.
+
+KOReader serves solely as an interface to toggle `wireproxy` manually. No automatic actions are taken, ever.
 
 
 ## Wireproxy configurations

@@ -1,15 +1,29 @@
 local WidgetContainer = require("ui/widget/container/widgetcontainer")
 local InfoMessage = require("ui/widget/infomessage")
 local UIManager = require("ui/uimanager")
-local NetworkMgr = require("ui/network/manager")
+local socket = require("socket")
 local _ = require("gettext")
 
 local Wireproxy = WidgetContainer:extend{
     name = "wireproxy",
 }
 
+local PLUGIN_DIR = (debug.getinfo(1, "S").source):match("^@(.*)/[^/]+$") or "."
+local START_CMD = PLUGIN_DIR .. "/bin/start.sh"
+local STOP_CMD = PLUGIN_DIR .. "/bin/stop.sh"
+local CONF = PLUGIN_DIR .. "/wp.conf"
+local wgparse = dofile(PLUGIN_DIR .. "/src/parse.lua")
+
 function Wireproxy:init()
     self.ui.menu:registerToMainMenu(self)
+end
+
+function Wireproxy:start()
+    os.execute(START_CMD .. " > /dev/null 2>&1")
+end
+
+function Wireproxy:stop()
+    os.execute(STOP_CMD .. " > /dev/null 2>&1")
 end
 
 function Wireproxy:isProcessRunning()
@@ -17,21 +31,46 @@ function Wireproxy:isProcessRunning()
     return status == 0
 end
 
+function Wireproxy:getProxies()
+    return wgparse.parseProxies(CONF)
+end
+
 function Wireproxy:testConnection()
     if not self:isProcessRunning() then
-        return false, "Wireproxy is STOPPED.\nStart the proxy first."
+        return { connected = false, msg = _("Wireproxy is STOPPED.\nStart the proxy first.") }
     end
 
-    local curl_cmd = "curl --max-time 3 -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080"
-    local handle = io.popen(curl_cmd)
-    local http_code = handle:read("*a")
-    handle:close()
+    local proxies, err = self:getProxies()
+    if not proxies then
+        return { connected = false, msg = err }
+    end
 
-    if http_code and http_code ~= "" and http_code ~= "000" then
-        return true, "CONNECTED!\nTome server reached at 10.8.0.3 (HTTP " .. http_code .. ")."
+    local entry_lines, all_ok = {}, true
+    if #proxies == 0 then
+        return { connected = false, msg = _("No TCP/SOCKS5/HTTP BindAddress found in wp.conf.") }
+    end
+    for _, p in ipairs(proxies) do
+        local tcp = assert(socket.tcp())
+        tcp:settimeout(3)
+        local ok = tcp:connect(p.host, p.port)
+        local status_str
+        if ok then
+            status_str = "OK"
+        else
+            status_str = "FAIL"
+            all_ok = false
+        end
+        table.insert(entry_lines, string.format("%s %s:%s — %s", p.type, p.host, p.port, status_str))
+        tcp:close()
+    end
+
+    local msg = table.concat(entry_lines, "\n")
+    if all_ok then
+        msg = msg .. "\n\nCONNECTED!\nAll tunnels/proxies reachable."
     else
-        return false, "CONNECTION FAILED!\nCould not reach 10.8.0.3.\nCheck Wi-Fi or server status."
+        msg = msg .. "\n\nCONNECTION FAILED!\nAt least one entry could not be reached."
     end
+    return { connected = all_ok, msg = msg }
 end
 
 function Wireproxy:addToMainMenu(menu_items)
@@ -47,19 +86,23 @@ function Wireproxy:addToMainMenu(menu_items)
                         return _("Proxy Status: STOPPED (Tap to Start)")
                     end
                 end,
-                callback = function()
+                keep_menu_open = true,
+                callback = function(menu)
                     if self:isProcessRunning() then
-                        os.execute("~/.config/koreader/plugins/wireguard.koplugin/stop.sh")
+                        self:stop()
                     else
-                        os.execute("~/.config/koreader/plugins/wireguard.koplugin/start.sh")
+                        self:start()
                     end
+                    menu:updateItems()
                 end,
             },
             {
-                text = _("Test Connection to server (10.8.0.3)"),
-                callback = function()
-                    local ok, msg = self:testConnection()
-                    UIManager:show(InfoMessage:new{ text = _(msg) })
+                text = _("Test Connection"),
+                keep_menu_open = true,
+                callback = function(menu)
+                    local result = self:testConnection()
+                    menu:updateItems()
+                    UIManager:show(InfoMessage:new{ text = result.msg })
                 end,
             },
         }
