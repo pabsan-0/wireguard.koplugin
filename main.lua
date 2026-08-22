@@ -9,9 +9,8 @@ local Wireproxy = WidgetContainer:extend{
 }
 
 local PLUGIN_DIR = (debug.getinfo(1, "S").source):match("^@(.*)/[^/]+$") or "."
-local START_CMD = PLUGIN_DIR .. "/bin/start.sh"
-local STOP_CMD = PLUGIN_DIR .. "/bin/stop.sh"
-local CONF = PLUGIN_DIR .. "/wp.conf"
+local BIN_DIR = PLUGIN_DIR .. "/bin"
+local CONF = PLUGIN_DIR .. "/conf/wp.conf"
 local wgparse = dofile(PLUGIN_DIR .. "/src/parse.lua")
 
 function Wireproxy:init()
@@ -19,11 +18,16 @@ function Wireproxy:init()
 end
 
 function Wireproxy:start()
-    os.execute(START_CMD .. " > /dev/null 2>&1")
+    if not self:isProcessRunning() then
+        os.execute("setsid " .. BIN_DIR
+            .. "/wireproxy -c " .. CONF
+            .. " > " .. PLUGIN_DIR .. "/wireproxy.log 2>&1 &"
+        )
+    end
 end
 
 function Wireproxy:stop()
-    os.execute(STOP_CMD .. " > /dev/null 2>&1")
+    os.execute("killall wireproxy 2>&1")
 end
 
 function Wireproxy:isProcessRunning()
