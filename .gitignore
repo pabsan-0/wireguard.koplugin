@@ -1,3 +1,5 @@
 wp.conf
+wg.conf
 wireproxy
 wireproxy.log
+dist/
