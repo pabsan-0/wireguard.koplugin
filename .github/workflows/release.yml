@@ -1,0 +1,70 @@
+name: release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - target: kindle-armv7
+            wp_asset: wireproxy_linux_arm
+          - target: linux-amd64
+            wp_asset: wireproxy_linux_amd64
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve latest wireproxy tag
+        id: wp
+        run: |
+          tag=$(curl -sL https://api.github.com/repos/windtf/wireproxy/releases/latest | jq -r .tag_name)
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Download and verify wireproxy
+        working-directory: /tmp
+        run: |
+          curl -sLO "https://github.com/windtf/wireproxy/releases/download/${{ steps.wp.outputs.tag }}/${{ matrix.wp_asset }}.tar.gz"
+          curl -sLO "https://github.com/windtf/wireproxy/releases/download/${{ steps.wp.outputs.tag }}/checksums.txt"
+          grep "${{ matrix.wp_asset }}.tar.gz" checksums.txt | sha256sum -c -
+
+      - name: Drop binary into bin/
+        run: |
+          tar -xzf /tmp/${{ matrix.wp_asset }}.tar.gz -C /tmp
+          rm -f bin/wireproxy
+          cp /tmp/wireproxy bin/wireproxy
+          chmod +x bin/wireproxy
+
+      - name: Package plugin
+        run: |
+          set -x
+          tar -czf /tmp/${{ github.event.repository.name }}-${{ matrix.target }}.tar.gz \
+              --exclude-vcs \
+              -C .. ${{ github.event.repository.name }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name:      ${{ github.event.repository.name }}-${{ matrix.target }}.tar.gz
+          path: /tmp/${{ github.event.repository.name }}-${{ matrix.target }}.tar.gz
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ github.ref_name }}" dist/*.tar.gz --generate-notes
