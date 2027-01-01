@@ -4,6 +4,8 @@ local UIManager = require("ui/uimanager")
 local socket = require("socket")
 local _ = require("gettext")
 local lfs = require("libs/libkoreader-lfs")
+local Dispatcher= require("dispatcher")
+local Notification = require("ui/widget/notification")
 
 local Wireproxy = WidgetContainer:extend{
     name = "wireproxy",
@@ -48,6 +50,10 @@ function Wireproxy:_extendMenuOrder()
     end
 end
 
+function Wireproxy:_registerAction()
+    Dispatcher:registerAction("wireproxy_toggle", {category="none", event="WireguardToggle", title=_("Toggle Wireproxy"), general=true,})
+end
+
 local _icon_installed = false
 
 function Wireproxy:_installIcon()
@@ -70,7 +76,22 @@ end
 function Wireproxy:init()
     self:_installIcon()
     self:_extendMenuOrder()
+    self:_registerAction()
     self.ui.menu:registerToMainMenu(self)
+end
+
+function Wireproxy:toggle(showNotification)
+
+    if self:isProcessRunning() then
+        self:stop()
+    else
+        self:start()
+        socket.sleep(0.1)
+    end
+
+    if showNotification then
+        Notification:notify(_("Wireproxy: " .. (self:isProcessRunning() and "Enabled" or "Disabled")))
+    end
 end
 
 function Wireproxy:start()
@@ -149,12 +170,7 @@ function Wireproxy:buildMenuItems(menu_items)
         end,
         keep_menu_open = true,
         callback = function(menu)
-            if self:isProcessRunning() then
-                self:stop()
-            else
-                self:start()
-                socket.sleep(0.1)
-            end
+            self:toggle(false)
             menu:updateItems()
         end,
     }
@@ -196,5 +212,10 @@ function Wireproxy:buildMenuItems(menu_items)
         end,
     }
 end
+
+function Wireproxy:onWireguardToggle()
+    self:toggle(true)
+end
+
 
 return Wireproxy
